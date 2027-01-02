@@ -28,6 +28,7 @@ module FehDataBuilder
         /includes effects such as the "once per combat" from Armored Floe and "twice per combat" from Armored Ice Cap/,
         /does not include damage reductions for the "first attack," etc/,
         /rounded down/,
+        /Special trigger is accelerated/,
         /triggers only when X ≥ 1/,
         /excluding when deployed as a cohort using Pair Up/,
         /including when (?:unit|unit or ally|they) attacks? twice or performs? a follow-up attack/,
@@ -41,7 +42,7 @@ module FehDataBuilder
         /for staff Assist skills, stat value is determined after Assist skill is used/,
         /resets at end of combat/,
         /excluding guaranteed or prevented follow-ups/,
-        /calculates each stat independently/,
+        /calculates each (?:stat|value) independently/,
         /does not stack with (?:other )?non-Special effects that allow unit to survive with 1 HP if foe's attack would reduce (?:unit's )?HP to 0/,
         /Special cooldown charge granted even if foe's attack deals 0 damage/,
         /This changes unit's and foe's weapon-triangle-advantage state by one stage:\s+disadvantage <-> no advantage <-> advantage/,
@@ -203,7 +204,7 @@ module FehDataBuilder
       ].map(&:source).join('|')})\z/i
 
       # `five or more times grants +7, four times grants +6`, `1 ally grants +8`
-      TABLE = /\A(?:(?:(?:and )?\w+ (?:or (?:more|fewer) )?times? grants \+\d+(?:, max)?(?:, |\z))+|.+ grants \+\d+)\z/i
+      TABLE = /\A(?:(?:(?:and )?\w+ (?:or (?:more|fewer) )?times? grants \+\d+(?:, max)?(?:, |\z))+|.+ (?:grants \+|inflicts -)\d+)\z/i
       # the parts which are only reminders once what they tell is set on the node
       SET = {
         /\A(?:(?:only |triggers |effect |up to |additional action granted (?:and Isolation inflicted )?)*(?:for player's team )?(?:once|twice) per (?:combat|turn|map)(?: only| on player phase and enemy phase)?(?: for the entire map| for player's whole team)?|(?:(?:this effect|effects that can trigger on turn 2(?: onward)?) )?(?:will )?not (?:trigger )?again for [23] turns after triggering(?: and does not trigger when affected by effects of traps in Aether Raids during Canto)?|only applies to first combat per turn when Style is used by unit)\z/i =>

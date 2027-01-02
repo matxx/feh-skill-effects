@@ -16,11 +16,23 @@ module FehDataBuilder
 
       module_function
 
-      def call(node, texts)
-        node = owner(node)
+      def call(clause, texts)
+        node = owner(clause)
         parts = texts.flat_map { |text| text.delete_suffix('.').split('; ').take_while { |part| !part.match?(DEFINITION) } }
         limits(node, parts)
+        include_target(node, clause['notes']) if texts.include?('including target')
         node['aoe'] = true if aoe?(node, texts)
+      end
+
+      # `penalty = 5 + number of foes within 3 spaces of target (including target)`
+      def include_target(node, notes)
+        amounts = amounts(node)
+        NoteData.each_node(amounts) do |one|
+          count = one['count'] if one.is_a?(Hash)
+          count['include'] = 'target' if count && count['of'] == 'target'
+        end
+        amounts.each { |amount| amount['expr'] += ', including target' }
+        notes.reject! { |note| NoteData.texts('notes' => [note]) == ['including target'] }
       end
 
       def owner(node)

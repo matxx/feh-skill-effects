@@ -4,9 +4,9 @@ module FehDataBuilder
   module Description
     # A note that gives the values of a variable as a table.
     module NoteTable
-      # `calculates X based on number of allies adjacent to unit: 0 allies grants +10; 1 ally grants +8; ...`
+      # `calculates X based on number of allies adjacent to unit: 0 allies grants +10; 1 ally grants +8; ...`, or `inflicts -2` for a penalty of X
       TABLE = /\Acalculates (?<name>[XYZ]) based on (?:the )?number of (?<what>[^:]+): (?<rows>[^.]+)/i
-      TABLE_ROW = /\A(?<op>[≥≤])?(?<n>\d+)(?: [a-z ]+?)? grants \+(?<value>\d+)\z/
+      TABLE_ROW = /\A(?<op>[≥≤])?(?<n>\d+)(?: [a-z ]+?)? (?:grants \+|inflicts -)(?<value>\d+)\z/
 
       module_function
 
