@@ -25,6 +25,9 @@ module FehDataBuilder
         'other_canto' => /can be triggered by any Canto effect other than the Canto effect from this Special/,
         'used_without_follow_up' =>
           /this effect is counted as having triggered even if foe does not perform a follow-up attack during combat/,
+        # used up with the others, even with less HP than its own condition tells
+        'used_up_despite_hp' =>
+          /when any other such effect triggers, this effect will trigger too, regardless of its HP conditional/,
         'non_special' => /considered a non-Special effect/,
         'no_stack_precombat_damage' => /does not stack with other "deals X damage as combat begins" effects/,
         'only_if_can_attack' => /activates only when unit can attack in combat/,

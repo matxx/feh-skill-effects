@@ -6,8 +6,8 @@ module FehDataBuilder
     #
     # Stat changes are looked up in the stat-shaped fields (`combat_buffs`, `skill_params`...),
     # HP thresholds in the parameters of the skill limits. A refined weapon also looks in the record of
-    # its base weapon (`refine_base`), which holds the effects it keeps. A number found nowhere points to a
-    # misreading, or to a description that does not match the data.
+    # its base weapon (`refine_base`), which holds the effects it keeps, and in the one of the effect it adds
+    # (`refine_id`). A number found nowhere points to a misreading, or to a description that does not match the data.
     #
     # => { 'checked' => 4, 'found' => 3, 'missing' => [{ 'stats' => ['atk'], 'value' => 6 }] }
     module Check

@@ -165,6 +165,7 @@ module FehDataBuilder
         node['as_special'] = true if texts.any? { |text| text.match?(AS_SPECIAL) }
         texts.each { |text| read_text(node, text) }
         %w[uses uses_per].each { |key| node.delete(key) } if limited_actions([node], node)
+        node.delete('notes') if node['notes'].empty?
       end
 
       def read_text(node, text)

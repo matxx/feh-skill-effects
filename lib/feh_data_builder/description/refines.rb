@@ -220,6 +220,49 @@ module FehDataBuilder
          "\\k<stats>, neutralizes foe's bonuses to \\k<b>, neutralizes effects that grant \"Special cooldown charge +X\" to foe, and foe cannot make",],
       ].freeze
 
+      # what a weapon adds once refined for an effect
+      ADDED = [
+        [/(?<=number of allies within 3 spaces × 5)\. \(Excluding area-of-effect Specials; (?<limit>max \d+)\.\)/,
+         ' (\k<limit>; excluding area-of-effect Specials).',],
+        [/including as part of Specials that trigger before combat/, 'including when dealing damage with a Special triggered before combat'],
+        [/if foe does not have a Special skill, penalty = (?<n>\d+)/, 'if foe does not have a Special skill, value is treated as \k<n>'],
+        # the duration is only told after the definition of the status
+        [/(?<=grants )(?<stats>#{STATS}\+\d) and ?(?<status>【Cancel Affinity】) ?to unit and allies within 2 spaces of unit(?=\.?\z)/o,
+         '\k<stats> and \k<status> to unit and allies within 2 spaces of unit for 1 turn',],
+        [/inflicts status on those foes preventing counterattacks/, 'inflicts status preventing counterattacks on those foes'],
+        [/If unit is within (?<n>\d) spaces of support partner, (?<grants>grants #{STATS}\+\d) to that ally during combat/o,
+         'For support partner within \k<n> spaces of unit, \k<grants> to ally during combat',],
+        # `unit` is the one with the weapon, not the one of the combat
+        [/(?<=For allies within 3 spaces of unit, )(?<bonus>grants bonus to ally's #{STATS}[^.]*? = )current bonus on each of unit's stats (?<note>\([^)]*\))(?<damage>[^.]*? total bonuses on )unit\b/o,
+         '\k<bonus>current bonus on each stat of the skill owner \k<note>\k<damage>the skill owner',],
+        [/Inflicts (?<stats>#{STATS}-X) on (?<foes>foes within 3 spaces of unit) during combat \(X = the greater of unit's current bonus or foe's current penalty on each stat\)/o,
+         "For \\k<foes>, inflicts \\k<stats> on foe during combat (X = the greater of the skill owner's current bonus or foe's current penalty on each stat)",],
+      ].freeze
+
+      SELF_AREA = / within \d spaces(?: of (?:unit|target))?/
+      TERMS = [
+        [/\A(?<stat>(?:unit|foe)'s #{STAT}) during combat\z/o, ->(m) { Formula.parse(m[:stat]) }],
+        [/\A(?<each>current (?:bonus|penalty) on each of (?:unit|foe)'s stats) during combat\z/, ->(m) { Formula.parse(m[:each]) }],
+        [/\A(?:the )?value of (?<highest>highest total .+)\z/, ->(m) { Formula.parse(m[:highest]) }],
+        # `Calculates each stat bonus independently`
+        [/\Ahighest bonus on (?<area>allies#{SELF_AREA})\z/o, ->(m) { Formula.among({ 'each' => 'bonus' }, m[:area]) }],
+        [/\A(?:the )?greater of the skill owner's current bonus or foe's current penalty on each stat\z/,
+         ->(_) { { 'greatest' => [{ 'each' => 'bonus', 'of' => 'owner' }, { 'each' => 'penalty', 'of' => 'foe' }] } },],
+        [/\Atotal bonuses on the skill owner\z/, ->(_) { { 'total' => 'bonus', 'of' => ['owner'] } }],
+        [/\Atotal (?<kind>bonuses|penalties) on (?<who>unit|foe)'s (?<a>#{STAT}) and (?<b>#{STAT})\z/o,
+         ->(m) { { 'total' => Formula::KINDS.fetch(m[:kind]), 'of' => [m[:who]], 'stats' => Vocabulary.stats("#{m[:a]}/#{m[:b]}") } },],
+        [/\Atotal (?<kind>bonuses|penalties) on the (?<area>foe within \d spaces of target) \(including target\) who has the highest total \k<kind>\z/,
+         ->(m) { Formula.parse("highest total #{m[:kind]} among #{m[:area].sub('foe', 'target and foes')}") },],
+        [/\Adamage dealt to unit as of start of combat\z/, ->(_) { { 'damage_taken' => 'unit', 'at' => 'start_of_combat' } }],
+        # all of them but those which are at most the ones of the foe
+        [%r{\Anumber of unit's max HP/Atk/Spd/Def/Res stats that are greater than foe's stats at start of combat\z},
+         lambda { |_|
+           stats = %w[hp atk spd def res]
+           { 'sum' => [stats.size, { 'product' => [{ 'stats_reached' => stats, 'plus' => 0 }, -1] }] }
+         },],
+        [/\Amax Special cooldown count value\z/, ->(_) { { 'max_cooldown' => 'unit' } }],
+      ].freeze
+
       AURA = /Inflicts (?<items>#{STATS}-\d) on (?<foes>foes within [^.,]*?(?:of|on) unit)(?: during combat)?(?:,| and) (?<rest>neutralizes those foe[^(.]*?(?: \(from [^)]*\))?) during combat(?=\.| \(only)/o
       SPECIFIED = /At start of turns 1 through 5, inflicts ?(?<slow>【Gravity】) ?on foe on the enemy team with the lowest specified stat \(see below\), and also, inflicts (?<what>#{STATS}-\d ?and ?【\w+】) ?on that foe and foes within (?<n>\d) spaces of that foe through their next actions(?=\.)/o
 
@@ -342,7 +385,7 @@ module FehDataBuilder
         text = text.gsub(HORN) { horn(::Regexp.last_match) }
         text = text.gsub(TEAM_TIERS) { team(::Regexp.last_match) }
         text = TIERS.reduce(text) { |result, pattern| result.gsub(pattern) { tiers(::Regexp.last_match) } }
-        WORDINGS.reduce(text) do |result, (from, to)|
+        [*WORDINGS, *ADDED].reduce(text) do |result, (from, to)|
           to.is_a?(Proc) ? result.gsub(from) { to.call(::Regexp.last_match) } : result.gsub(from, to)
         end
       end

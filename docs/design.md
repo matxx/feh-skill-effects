@@ -561,6 +561,7 @@ which is there for display.
 | `not_if_defeated_without_special` | not if the unit is defeated without having triggered its Special |
 | `not_while_style_restricted` | not while the Style cannot be used again |
 | `other_canto` | any Canto triggers it, except the one of this Special |
+| `used_up_despite_hp` | a saving effect which another one uses up too, even when the HP of the unit does not meet its own condition |
 | `used_without_follow_up` | a limited effect which counts as used even if the foe does not make a follow-up attack |
 | `non_special` | a reduction of a Special which does not count as one of a Special |
 | `no_stack_precombat_damage` | does not add up with the other damage dealt as combat begins |
