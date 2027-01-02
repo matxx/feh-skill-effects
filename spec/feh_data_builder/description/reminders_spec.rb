@@ -76,7 +76,7 @@ RSpec.describe FehDataBuilder::Description::Reminders do
 
   it 'leaves a definition with a restriction which is not read' do
     text = 'Unit deals +X damage during combat (X = number of allies (excluding cavalry allies)).'
-    expect(parsed_type(text)).to eq('text')
+    expect(FehDataBuilder::Description.parse(text).dig('body', 0, 0, 'notes', 0, 'type')).to eq('text')
   end
 
   it 'leaves the excluded spaces which are not all read' do

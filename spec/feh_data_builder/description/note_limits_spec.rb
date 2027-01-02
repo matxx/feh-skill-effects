@@ -56,6 +56,13 @@ RSpec.describe FehDataBuilder::Description::NoteLimits do
     expect(formula['sum'].last['count']['include']).to eq('target')
   end
 
+  it 'counts the target when it is told after the limit' do
+    text = 'Unit deals +X damage during combat (X = number of foes within 3 spaces of target, ' \
+           'max 3 (including target)).'
+    value = body(text).first['variables']['X']['cases'].first['value']
+    expect([value['max'], value.dig('formula', 'count', 'include')]).to eq([3, 'target'])
+  end
+
   it 'gives each of three cases its own limit' do
     variable = body("Unit deals +X damage during combat (if unit's HP ≥ 75%, X = number of allies × 25; max 75; " \
                     "if unit's HP ≥ 25%, X = number of allies × 15; max 45; " \
