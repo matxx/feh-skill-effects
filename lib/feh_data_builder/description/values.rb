@@ -43,8 +43,16 @@ module FehDataBuilder
         expr, groups = Text.strip_trailing_groups(text.strip)
         # `number of Bonus effects active on foe + 10 (max 14; excluding stat bonuses)`
         groups = groups.flat_map { |group| group.match?(LIMITED_EXCLUSION) ? group.split('; ') : [group] }
-        expr = "#{expr}, #{groups.delete(groups.grep(EXCLUSION).first)}" if groups.any?(EXCLUSION)
+        expr = qualify(expr, groups.delete(groups.grep(EXCLUSION).first)) if groups.any?(EXCLUSION)
+        # `number of foes within 3 spaces of target (including target)`
+        expr = qualify(expr, 'including target') if groups.delete('including target')
         [expr.delete_suffix(','), groups]
+      end
+
+      # before a trailing limit, which is only read at the end: `number of foes ..., max 3 (including target)`
+      def qualify(expr, words)
+        limit = expr[TRAILING_LIMIT]
+        "#{expr.delete_suffix(limit.to_s)}, #{words}#{limit}"
       end
 
       # `number of ..., max 3`, `15% of foe's Atk, including when dealing damage with ...`

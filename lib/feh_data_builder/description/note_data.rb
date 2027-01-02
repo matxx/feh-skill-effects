@@ -17,16 +17,23 @@ module FehDataBuilder
       VARIABLE = /\A(?:(?<case>.+?),? )?(?<name>[ABXYZ]) ?= (?<expr>.+)\z/
       # `max 14; if <condition>, value is treated as 14`, `Y = ...; max 3; if <condition>, Y is treated as 3`
       TREATED_AS = /\A(?<case>if .+), (?:then the )?(?:value|[XYZ]) is treated as (?<n>\d+)\z/
-      USES = /\b(?<count>once|twice) per (?<per>turn for the entire map|turn for player's whole team|turn on player phase and enemy phase(?: for the entire map)?|combat|turn|map)\b/
-      # for the whole team, or once in each phase of the turn
-      LONG_LIMITS = {
+      USES = /\b(?<count>once|twice) per (?<per>turn for the entire map|turn for player's whole team|turn on player phase and enemy phase(?: for the entire map)?|combat|turn|map)\b/i
+      # a longer one is for the whole team, or once in each phase of the turn
+      PERIODS = {
+        'combat' => 'combat', 'turn' => 'turn', 'map' => 'map',
         'turn for the entire map' => 'map_turn', "turn for player's whole team" => 'map_turn',
         'turn on player phase and enemy phase' => 'phase',
         'turn on player phase and enemy phase for the entire map' => 'map_phase',
       }.freeze
-      # the turn when it triggers, and the next two
-      NOT_AGAIN = /\bnot (?:trigger )?again for 2 turns after triggering\b/
+      # the turn when it triggers, and the next ones
+      NOT_AGAIN = /\bnot (?:trigger )?again for (?<turns>[23]) turns after triggering\b/i
+      RESTS = { '2' => 'three_turns', '3' => 'four_turns' }.freeze
       FIRST_COMBAT = /\bonly applies to first combat per turn when Style is used by unit\b/
+      # `Additional action granted once per turn only`: not the other effects
+      ACTION_USES = /\badditional action granted(?<isolation> and Isolation inflicted)? once per turn\b/i
+      # the limits which a note of its own gives to the sentence before; the last ones are about its only clause
+      WHOLE = %w[only_if as_special].freeze
+      LIMITS = ['uses', 'uses_per', 'except', *WHOLE].freeze
       AS_SPECIAL = /\bcounts as if damage reduction is from a Special\b/
       # `Y = ...; if <condition>, max 60%; otherwise, max 40%`
       CASE_LIMIT = /\A(?:(?<case>if .+)|otherwise), (?<limit>max \d+%?)\z/
@@ -89,36 +96,93 @@ module FehDataBuilder
         !sentence['variables'] && sentence['effects'].to_s.match?(/"[XYZ]"/)
       end
 
-      # `Grants Atk+X to unit. (X = ...)`: a sentence made of a note is about the one before it
+      # `Grants Atk+X to unit. (X = ...)`: a sentence made of a note is about the last one which is not
       def lend_to_previous(sentences)
-        sentences.each_cons(2) do |previous, sentence|
-          next unless previous.is_a?(Hash) && sentence.is_a?(Hash) && !sentence.key?('effects')
-
-          variables = { **sentence.fetch('variables', {}), **previous.fetch('variables', {}) }
-          previous.merge!({ 'except' => sentence['except'] }.compact, previous)
-          previous['variables'] = variables if variables.any?
+        before = []
+        sentences.grep(Hash).each do |sentence|
+          lend(before, sentence) unless sentence.key?('effects')
+          before << sentence unless note_only?(sentence)
         end
       end
 
+      def note_only?(sentence)
+        sentence.key?('notes') && (sentence.keys - ['notes', 'variables', *LIMITS]).empty?
+      end
+
+      def lend(before, sentence)
+        previous = before.last || {}
+        previous.merge!(sentence.slice('except', 'variables', *(WHOLE unless previous['also']))) do |key, own, lent|
+          key == 'variables' ? { **lent, **own } : own
+        end
+        clause = previous['also']&.last || previous
+        lend_uses(clause, sentence)
+        not_lent(sentence, previous, clause, limited_actions(before, sentence)) if note_only?(sentence)
+      end
+
+      # what the sentence before did not take, or has with another value: the note is not read, see `Reminders`
+      def not_lent(sentence, previous, clause, actions)
+        ['except', *WHOLE].each { |key| sentence.delete(key) if sentence[key] != previous[key] }
+        sentence['variables']&.select! { |name, definition| previous['variables'][name] == definition }
+        return if actions || clause.slice('uses', 'uses_per') == sentence.slice('uses', 'uses_per')
+
+        %w[uses uses_per].each { |key| sentence.delete(key) }
+      end
+
+      OF_SENTENCE = /(?:\A|; |\. )(?:(?:once|twice) per |effects that can trigger on turn 2 onward will not )/i
+
+      def lend_uses(clause, sentence)
+        return unless clause['effects'] || clause['rule']
+        return unless sentence['notes'] && texts(sentence).any?(OF_SENTENCE)
+
+        clause.merge!(sentence.slice('uses', 'uses_per')) { |_, own, _| own }
+      end
+
+      # the limit is on these effects, not on the others of the sentences; nil without any
+      def limited_actions(sentences, note)
+        match = texts(note).filter_map { |text| ACTION_USES.match(text) }.first
+        return unless match
+
+        clauses = sentences.flat_map { |sentence| [sentence, *sentence['also']] }
+        found = clauses.flat_map { |clause| Array(clause['effects']) }.select { |effect| limited_action?(effect, match) }
+        found.each { |effect| effect.merge!('uses' => 1, 'uses_per' => 'turn') } if found.any?
+      end
+
+      def texts(node)
+        node['notes'].filter_map { |note| note.is_a?(String) ? note : note['text'] }
+      end
+
+      def limited_action?(effect, match)
+        effect['type'] == 'another_action' ||
+          (match[:isolation] && Array(effect['items']).any? { |item| item['status'] == 'Isolation' })
+      end
+
       def read(node)
-        texts = node['notes'].filter_map { |note| note.is_a?(String) ? note : note['text'] }
+        texts = texts(node)
         NoteLimits.call(node, texts)
         Veins.exclude(node, texts)
         Savior.except(node, texts)
         Engage.only(node, texts)
         node['as_special'] = true if texts.any? { |text| text.match?(AS_SPECIAL) }
         texts.each { |text| read_text(node, text) }
+        %w[uses uses_per].each { |key| node.delete(key) } if limited_actions([node], node)
       end
 
       def read_text(node, text)
         variables(text).each { |name, definition| (node['variables'] ||= {})[name] = definition }
+        node.merge!(uses(text))
+      end
+
+      def uses(text)
         # `includes effects such as the "once per combat" from Armored Floe` is about others
         if (match = USES.match(text.gsub(/"[^"]*"/, '')))
-          node.merge!('uses' => match[:count] == 'once' ? 1 : 2, 'uses_per' => LONG_LIMITS.fetch(match[:per], match[:per]))
-        elsif text.match?(NOT_AGAIN)
-          node.merge!('uses' => 1, 'uses_per' => 'three_turns')
+          per = PERIODS.fetch(match[:per].downcase)
+          { 'uses' => match[:count].casecmp?('once') ? 1 : 2, 'uses_per' => per }
+        elsif (match = NOT_AGAIN.match(text))
+          { 'uses' => 1, 'uses_per' => RESTS.fetch(match[:turns]) }
         elsif text.match?(FIRST_COMBAT)
-          node.merge!('uses' => 1, 'uses_per' => 'turn')
+          { 'uses' => 1, 'uses_per' => 'turn' }
+        else
+          {}
         end
       end
 
@@ -130,10 +194,11 @@ module FehDataBuilder
         result = {}
         last = nil
         Text.split_top_level(text, /; |\. (?=[A-Z])/).each do |part|
+          part = part.delete_suffix('.')
           if (match = VARIABLE.match(part))
             last = match[:name]
             definition = result[last] ||= { 'cases' => [] }
-            definition['cases'] << variable_case(match[:case], match[:expr].delete_suffix('.'))
+            definition['cases'] << variable_case(match[:case], match[:expr])
           elsif last
             complete(result[last], part)
           end
@@ -146,10 +211,22 @@ module FehDataBuilder
         if (match = TREATED_AS.match(part))
           definition['cases'].unshift(variable_case(match[:case], match[:n]))
         elsif part.match?(Values::LIMITS)
-          definition.merge!(Values.limits(part))
+          limit(definition, Values.limits(part))
         elsif (match = CASE_LIMIT.match(part))
           limit_case(definition, match)
         end
+      end
+
+      # `if <condition>, X = ...; max 75; otherwise, X = ...; max 45`: each case has its own
+      def limit(definition, limits)
+        keys = limits.keys
+        others = definition.slice(*keys)
+        *previous, last = definition['cases'].map { |entry| entry['value'] }
+        return definition.merge!(limits) if [definition, *previous].none? { |limited| limited.keys.intersect?(keys) }
+
+        previous.each { |value| value.merge!(others) { |_, own, _| own } }
+        last.merge!(limits)
+        others.each_key { |key| definition.delete(key) }
       end
 
       # the same value, with another limit
@@ -160,16 +237,22 @@ module FehDataBuilder
       end
 
       def variable_case(condition, expr)
-        value = Values.parse(expr)
-        if value['notes']
-          value.merge!(value.delete('notes').grep(Values::LIMITS).map { |group| Values.limits(group) }.reduce({}, :merge))
-        end
+        value = variable_value(expr)
         entry = { 'value' => value }
         condition = condition&.strip&.delete_suffix(',')
         return entry if condition.nil? || condition == 'otherwise'
         return entry.merge('for' => Targets.parse(condition.delete_prefix('for '))) if condition.start_with?('for ')
 
         entry.merge('if' => case_condition(condition))
+      end
+
+      # a group which is not read stays on the amount
+      def variable_value(expr)
+        value = Values.parse(expr)
+        limits, others = Array(value.delete('notes')).partition { |group| group.match?(Values::LIMITS) }
+        value = limits.map { |group| Values.limits(group) }.reduce(value, :merge)
+        others = others.grep_v(Reminders::EXPLANATIONS).map { |group| { 'type' => 'text', 'text' => group } }
+        others.any? ? { **value, 'notes' => others } : value
       end
 
       def case_condition(text)

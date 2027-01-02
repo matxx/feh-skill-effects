@@ -93,6 +93,7 @@ module FehDataBuilder
         [/(?<=, and also, )if foe has #{STATS} bonus(?:es)?, grants bonus to unit's (?<stats>#{STATS}) and inflicts penalty on foe's \k<stats> during combat = current bonus on (?:each of )?foe's \k<stats>/o,
          "grants bonus to unit's \\k<stats> = current bonus on each of foe's stats and inflicts penalty on foe's \\k<stats> = current bonus on each of foe's stats during combat",],
         [/(?<deals>deals damage = \d+% of difference between stats)\. \(Maximum bonus of \+(?<max>\d+) damage\.\)/, '\k<deals> (max \k<max>).'],
+        [/(?<bonus>bonus to \S+ = \d+% of difference between stats)\. \(Maximum bonus of \+(?<max>\d+) to each stat\.\)/, '\k<bonus> (max \k<max>).'],
         [/(?<deals>deals damage = \d+% of difference between stats)\. \(Maximum bonus of \+(?<max>\d+) damage\. (?<phantom>Combos with Phantom Spd\.)\)/,
          '\k<deals> (max \k<max>). (\k<phantom>)',],
         [/(?<boost>boosts (?:Special )?damage by )(?<a>\d+)%(?<of> of (?:unit|foe)'s Atk)(?<when> when Special triggers)?\.\s+If in combat against a dragon foe or beast foe, boosts (?:Special )?damage by (?<b>\d+)% instead of \k<a>%/i,

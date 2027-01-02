@@ -28,6 +28,8 @@ module FehDataBuilder
         "through foes' next actions" => 'through their next actions',
         'If used on turn 2 onward, also grants' => 'If used on turn 2 onward, grants',
         'grants unit another action' => 'grants another action to unit',
+        # what comes before is another note: it can be a limit
+        /\((?<before>[^()]+)[.;] (?=Cannot target an ally with Sing or Dance[.;] This skill treated)/ => '(\k<before>) (',
         'a Rally Assist is used by unit' => 'a Rally Assist skill is used by unit',
       }.freeze
 
@@ -35,7 +37,7 @@ module FehDataBuilder
       # how the skill counts, in its notes
       NOTES = {
         /\Acannot target an ally with Sing or Dance\z/i => 'sing_or_dance',
-        /cannot target an ally with Sing or Dance[.;] this skill treated as Sing or Dance/i => 'sing_or_dance',
+        /\Acannot target an ally with Sing or Dance[.;] this skill treated as Sing or Dance\z/i => 'sing_or_dance',
         /\A#{NO_CHARGE}\z/o => 'no_special_charge',
         /\A#{NO_CHARGE}\. This skill is treated as a Rally Assist skill\z/o => 'rally_without_special_charge',
         /\AThis skill (?:is )?treated as a Rally Assist skill\z/ => 'counts_as_rally',

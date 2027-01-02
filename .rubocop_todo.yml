@@ -60,6 +60,7 @@ Metrics/ModuleLength:
     - 'lib/feh_data_builder/description/phrasings.rb'
     - 'lib/feh_data_builder/description/refines.rb'
     - 'lib/feh_data_builder/description/remainders.rb'
+    - 'lib/feh_data_builder/description/reminders.rb'
     - 'lib/feh_data_builder/description/renderer.rb'
     - 'lib/feh_data_builder/description/restatements.rb'
     - 'lib/feh_data_builder/description/rewordings.rb'

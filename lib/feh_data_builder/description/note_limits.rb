@@ -17,20 +17,35 @@ module FehDataBuilder
       module_function
 
       def call(node, texts)
-        node = (node['also'] || node['effects']).last while node['effects']
-        parts = texts.flat_map { |text| text.split('; ').take_while { |part| !part.match?(DEFINITION) } }
-        limits(amounts(node), parts)
+        node = owner(node)
+        parts = texts.flat_map { |text| text.delete_suffix('.').split('; ').take_while { |part| !part.match?(DEFINITION) } }
+        limits(node, parts)
         node['aoe'] = true if aoe?(node, texts)
+      end
+
+      def owner(node)
+        node = (node['also'] || node['effects']).last while node['effects']
+        node
       end
 
       def aoe?(node, texts)
         %w[damage damage_reduction].include?(node['type']) && texts.any? { |text| text.split('; ').any?(AOE) }
       end
 
-      def limits(amounts, parts)
+      def limits(node, parts)
+        amounts = amounts(node)
         replace(amounts, parts)
         limits = parts.grep(Values::LIMITS).map { |part| Values.limits(part) }.reduce({}, :merge)
+        cap_variable(node, limits) if limits.any?
         amounts.each { |amount| amount.merge!(limits) { |_, own, _| own } }
+      end
+
+      # `deals +X damage (max 15; X = ...)`: another effect can use X without this limit
+      def cap_variable(node, limits)
+        name = node['value']
+        return unless name.is_a?(String) && name.match?(/\A[XYZ]\z/)
+
+        node['value'] = { 'expr' => name, 'formula' => { 'variable' => name }, **limits }
       end
 
       # `max 14; if unit triggers Savior, value is treated as 14`

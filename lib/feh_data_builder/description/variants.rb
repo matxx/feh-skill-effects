@@ -169,7 +169,6 @@ module FehDataBuilder
          'converts stat penalties on \k<who> into bonuses, and neutralizes two 【Penalty】 effects on \k<who>',],
         [/Unit and target cannot trigger Specials during combat or area-of-effect Specials/,
          'Unit cannot trigger Specials during combat, foe cannot trigger Specials during combat, and unit cannot trigger area-of-effect Specials',],
-        [/\(additional action granted once per turn only; if another/, '(once per turn; if another'],
         [/neutralizes foe's bonuses, effects that guarantee foe's follow-up attacks, and effects that prevent unit's follow-up attacks/,
          "neutralizes foe's bonuses, and neutralizes effects that guarantee foe's follow-up attacks and effects that prevent unit's follow-up attacks",],
         [/calculates damage using (?<n>\d+)% of unit's (?<stat>\w+) instead of the value of unit's Atk when Special triggers/,

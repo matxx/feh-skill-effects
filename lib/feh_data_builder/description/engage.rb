@@ -27,10 +27,10 @@ module FehDataBuilder
       MELEE = { 'type' => 'range', 'who' => 'unit', 'range' => 1 }.freeze
       # notes which are one more condition
       ONLY = {
-        /(?:\A|; )triggers only when unit's Range = 1(?:;|\z)/ => MELEE,
-        /(?:\A|; )does not trigger when equipped with an area-of-effect Special(?:;|\z)/ =>
+        /(?:\A|; )triggers only when unit's Range = 1(?:;|\z)/i => MELEE,
+        /(?:\A|; )does not trigger when equipped with an area-of-effect Special(?:;|\z)/i =>
           { 'type' => 'aoe_special', 'who' => 'unit', 'negated' => true },
-        /(?:\A|; )excludes cavalry with Range = 2(?:;|\z)/ =>
+        /(?:\A|; )excludes cavalry with Range = 2(?:;|\z)/i =>
           { 'any' => [*%w[infantry armored flying].map { |move| { 'type' => 'move', 'who' => 'unit', 'move' => move } }, MELEE] },
       }.freeze
 
@@ -46,9 +46,12 @@ module FehDataBuilder
 
       # `(once per turn; triggers only when unit's Range = 1)`: `only_if`, a condition besides the ones of the node
       def only(node, texts)
-        found = ONLY.select { |pattern, _| texts.any? { |text| text.match?(pattern) } }.values
-        found = Marshal.load(Marshal.dump(found))
+        found = Marshal.load(Marshal.dump(conditions(texts)))
         node['only_if'] = found.one? ? found.first : { 'all' => found } if found.any?
+      end
+
+      def conditions(texts)
+        ONLY.select { |pattern, _| texts.any? { |text| text.match?(pattern) } }.values
       end
     end
   end

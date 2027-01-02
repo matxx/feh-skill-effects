@@ -45,11 +45,13 @@ module FehDataBuilder
 
       EXCLUDED = {
         /spaces occupied by a foe/ => 'foes',
-        /destructible terrain,? other than Divine Vein/ => 'destructible',
+        /destructible terrain,? other than Divine Vein(?: \([A-Z][a-z]+\))?/ => 'destructible',
         /warp spaces in Rival Domains/ => 'warp_spaces',
       }.freeze
 
-      EXCLUDED_VEIN = /spaces (?:with|that have had) ?#{NAME} ?applied/
+      EXCLUDED_VEIN = /spaces (?:with|that have had) ?#{NAME} ?applied(?: by this effect)?/
+      # already out of an area which is 2 spaces away from both
+      NEAR_BOTH = 'spaces adjacent to or occupied by unit or target ally'
 
       module_function
 
@@ -90,6 +92,12 @@ module FehDataBuilder
         kinds = EXCLUDED.filter_map { |pattern, kind| kind if text.match?(pattern) }
         vein = EXCLUDED_VEIN.match(text)
         { **(kinds.any? ? { 'exclude' => kinds } : {}), **(vein ? { 'exclude_vein' => vein[:vein] } : {}) }
+      end
+
+      # the words of an exclusion which are not read
+      def excluded_rest(text, area)
+        known = [*EXCLUDED.keys, EXCLUDED_VEIN, *(NEAR_BOTH if area && area['and_of'] && area['at'].to_i >= 2)]
+        text.sub(/\Aexclud(?:es|ing) /i, '').gsub(Regexp.union(known), '').gsub(/,|\b(?:and|or)\b/, '').strip
       end
 
       DEFINITION = /\AApplies the following (?:effects|status) on space(?: for (?<side>unit and allies|foes))?:\s*/

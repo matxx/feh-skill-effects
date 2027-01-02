@@ -21,6 +21,7 @@ module FehDataBuilder
         [/\bexcept when dealing damage with (?=area-of-effect Specials)/, 'excluding '],
         [/\bExcept when dealing damage with (?=area-of-effect Specials)/, 'Excluding '],
         [/\bexcluding when dealing damage with an area-of-effect Special\b(?!s)/, 'excluding area-of-effect Specials'],
+        [/\b(?<uses>(?:once|twice) per combat), (?=excluding area-of-effect Specials)/, '\k<uses>; '],
         [/(?<=Grants )(?<stats>#{STATS}) (?=\+\d+ to)/o, '\k<stats>'],
         [/If unit initiates combat, (?=converts bonuses on)/, 'After combat, if unit initiates combat, '],
         [/converts bonuses on (?!unit )(?<who>[^.,"]+?) into penalties (?<until>#{UNTIL})/o, 'inflicts 【Panic】 on \k<who> \k<until>'],

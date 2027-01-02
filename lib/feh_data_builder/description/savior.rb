@@ -37,9 +37,16 @@ module FehDataBuilder
 
       # `(Excluding when unit's Savior effect triggers.)`: a condition which stops the node
       def except(node, texts)
-        match = texts.filter_map { |text| EXCLUDING.match(text) }.first
-        node['except'] = { 'type' => 'savior', 'who' => match[:who] || match[:who2] } if match
-        node['except'] = { 'type' => 'other_savior_equipped' } if texts.any? { |text| text.match?(OTHER_SAVIOR) }
+        found = texts.filter_map { |text| exception(text) }
+        found = found.find { |condition| condition['type'] == 'other_savior_equipped' } || found.first
+        node['except'] = found if found
+      end
+
+      def exception(text)
+        return { 'type' => 'other_savior_equipped' } if text.match?(OTHER_SAVIOR)
+
+        match = EXCLUDING.match(text)
+        { 'type' => 'savior', 'who' => match[:who] || match[:who2] } if match
       end
 
       def attack(match, more = {})

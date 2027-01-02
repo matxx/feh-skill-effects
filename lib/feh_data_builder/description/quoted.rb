@@ -38,7 +38,7 @@ module FehDataBuilder
       def effect(text)
         text = text.strip.delete_suffix(',').gsub(INNER, '"\1"').sub(/\A./, &:upcase)
         read = WORDS.reduce(text) { |result, (from, to)| result.gsub(from, to) }
-        { 'effect' => text, 'body' => Text.sentences(read).map { |sentence| Description.sentence(sentence) } }
+        { 'effect' => text, 'body' => Description.sentences(read) }
       end
     end
   end

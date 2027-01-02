@@ -12,6 +12,8 @@ module FehDataBuilder
     # A computed amount shows its cap (∞ when it has none), followed by `{*:<calculation>}`,
     # for the front end to show as an asterisk with the calculation on hover.
     module Renderer
+      # they can hold the definition of a variable
+      UNTYPED_NOTES = %w[text reminder].freeze
       WHO = {
         'unit' => '{unit}', 'foe' => '{foe}', 'target' => '{target}', 'target_ally' => '{ally}', 'that_ally' => '{ally}',
         'ally' => '{ally}', 'allies' => '{allies}', 'foes' => '{foes}',
@@ -94,7 +96,7 @@ module FehDataBuilder
 
       def variables(node)
         [*Array(node['notes']), *Array(node['effects']).flat_map { |effect| Array(effect['notes']) }]
-          .select { |note| note['type'] == 'text' }
+          .select { |note| UNTYPED_NOTES.include?(note['type']) }
           .filter_map { |note| Dragonflowers::TABLE.match?(note['text']) ? "X = #{note['text']}" : note['text'][/\A[XYZ] = .*/m] }
       end
 
@@ -222,6 +224,7 @@ module FehDataBuilder
 
       def signed(amount)
         return format('%+d', amount) if amount.is_a?(Integer)
+        return "+#{value(amount)}" if amount.is_a?(Hash)
 
         amount.to_s.start_with?('-') ? amount.to_s : "+#{amount}"
       end
